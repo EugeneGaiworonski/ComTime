@@ -1,0 +1,126 @@
+@startuml
+title ComTime — Class Diagram
+
+enum LaunchMode {
+  INTERACTIVE
+  NIGHT_BATCH
+}
+
+enum JobStatus {
+  DRAFT
+  QUEUED_FOR_TRANSLATION
+  TRANSLATING
+  TRANSLATION_FAILED
+  QUEUED
+  RUNNING
+  SUSPENDED
+  COMPLETED
+  TIMED_OUT
+  FAILED
+  CANCELLED
+}
+
+enum TransactionType {
+  TOP_UP
+  RESERVE
+  CHARGE
+  REFUND
+  TRANSLATION_CHARGE
+}
+
+class TariffPlan {
+  +name: String
+  +pricePerCpuMinute: Decimal
+  +nightCoefficient: Decimal
+  +translationRateMultiplier: Decimal
+  +maxPriority: int
+}
+
+class Organization {
+  +name: String
+  +taxCode: String
+  +cpuMinuteBalance: Decimal
+  +reserveQuota(minutes: Decimal): void
+  +refundRemainder(minutes: Decimal): void
+  +refundRunReserve(minutes: Decimal): void
+  +chargeTranslation(minutes: Decimal): void
+}
+
+class AccountUser {
+  +login: String
+  +role: String
+  +personalLimit: Decimal
+}
+
+class Job {
+  +id: UUID
+  +programName: String
+  +cpuLimitMinutes: Decimal
+  +cpuUsedMinutes: Decimal
+  +memoryMb: int
+  +launchMode: LaunchMode
+  +status: JobStatus
+  +submitSource(): void
+}
+
+class ExecutionSlice {
+  +startedAt: DateTime
+  +finishedAt: DateTime
+  +returnCode: int
+}
+
+class MainframePartition {
+  +partitionNumber: int
+  +availableMemoryMb: int
+  +busy: boolean
+}
+
+class QuotaTransaction {
+  +type: TransactionType
+  +minutes: Decimal
+  +amount: Decimal
+  +createdAt: DateTime
+}
+
+class TranslationService {
+  +language: String
+  +translatorVersion: String
+  +ratePerCpuMinute: Decimal
+}
+
+class SourceArtifact {
+  +fileName: String
+  +language: String
+  +lineCount: int
+  +translateOnly: boolean
+}
+
+class TranslationResult {
+  +returnCode: int
+  +cpuMinutesUsed: Decimal
+  +listingUrl: String
+  +objectModuleUrl: String
+}
+
+interface BillingStrategy {
+  +calculateCost(minutes: Decimal, plan: TariffPlan): Decimal
+}
+
+class StandardBilling
+class NightBatchBilling
+
+TariffPlan "1" -- "*" Organization
+Organization "1" o-- "*" AccountUser
+Organization "1" -- "*" QuotaTransaction
+AccountUser "1" -- "*" Job
+Job "0..*" -- "0..1" QuotaTransaction
+Job "1" *-- "0..1" ExecutionSlice
+MainframePartition "1" -- "*" ExecutionSlice
+Job "1" *-- "0..1" SourceArtifact
+Job "1" *-- "0..1" TranslationResult
+Job "*" -- "0..1" TranslationService
+
+BillingStrategy <|.. StandardBilling
+BillingStrategy <|.. NightBatchBilling
+Job ..> BillingStrategy
+@enduml

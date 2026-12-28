@@ -1,0 +1,30 @@
+@startuml
+title ComTime — Job State Machine
+
+[*] --> Draft
+
+Draft --> QueuedForTranslation : submitSource() [quota >= translateLimit + runLimit] / reserveQuota()
+Draft --> Queued : submitModule() [quota >= runLimit] / reserveQuota()
+
+QueuedForTranslation --> Translating : allocateTranslatorPartition()
+Translating --> TranslationFailed : translationFinished() [returnCode > 0] / chargeTranslation(), refundRunReserve()
+Translating --> Completed : translationFinished() [returnCode == 0 && translateOnly == true] / chargeTranslation()
+Translating --> Queued : translationFinished() [returnCode == 0 && translateOnly == false] / chargeTranslation()
+
+Queued --> Running : allocatePartition()
+Queued --> Cancelled : cancel() / refundRemainder()
+
+Running --> Suspended : suspend()
+Suspended --> Queued : resume()
+Suspended --> Cancelled : cancel() / refundRemainder()
+
+Running --> Completed : finish() [returnCode == 0] / refundRemainder()
+Running --> TimedOut : tick() [cpuUsed >= cpuLimit]
+Running --> Failed : abort() / refundRemainder()
+
+TranslationFailed --> [*]
+Completed --> [*]
+TimedOut --> [*]
+Failed --> [*]
+Cancelled --> [*]
+@enduml
